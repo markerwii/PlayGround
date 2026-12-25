@@ -73,7 +73,22 @@ const enemies=[{x:560,y:0,min:530,max:650,dir:1,v:62},{x:920,y:0,min:880,max:115
 let audioCtx=null,muted=false;
 function resize(){ W=canvas.clientWidth; H=canvas.clientHeight; canvas.width=W; canvas.height=H; scale=Math.max(.75,Math.min(1.25,H/650)); ground=H-110*scale; }
 addEventListener('resize',resize); resize();
-function reset(){ player.x=120;player.y=ground-48*scale;player.vx=0;player.vy=0;camera=0;lives=3;fishCount=0;starCount=0;fish.forEach(f=>f.got=false);stars.forEach(s=>s.got=false);updateHud(); }
+function reset(){
+  player.x=120;
+  player.y=ground-48*scale-12*scale;
+  player.vx=0;
+  player.vy=0;
+  player.on=false;
+  player.inv=0;
+  player.facing=1;
+  camera=0;
+  lives=3;
+  fishCount=0;
+  starCount=0;
+  fish.forEach(f=>f.got=false);
+  stars.forEach(s=>s.got=false);
+  updateHud();
+}
 function updateHud(){ document.querySelector('#lives span').textContent='×'+lives;document.getElementById('fish').textContent=fishCount;document.getElementById('stars').textContent=starCount; }
 function beep(freq,dur=.08){ if(muted)return;try{audioCtx ||= new (window.AudioContext||window.webkitAudioContext)();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(.08,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+dur);o.connect(g).connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+dur);}catch(e){} }
 function jump(){ if(player.on){player.vy=-760*scale;player.on=false;beep(380,.12);} }
@@ -120,7 +135,15 @@ function draw(){ctx.clearRect(0,0,W,H);const bg=ctx.createLinearGradient(0,0,0,H
 function loop(t){const dt=Math.min(.033,(t-last)/1000||0);last=t;update(dt);draw();}
 resize();reset();
 for(const e of enemies)e.respawn=0;
-document.getElementById('play').addEventListener('click',()=>{reset();state='play';document.getElementById('start').style.display='none';beep(500,.1);});
+document.getElementById('play').addEventListener('click',()=>{
+  const card=document.querySelector('.card');
+  card.querySelector('h1').textContent='CATVENTURE';
+  card.querySelector('p').innerHTML='Recoge sardinas, esquiva a los ratones<br>y encuentra la casita de recompensa.';
+  reset();
+  state='play';
+  document.getElementById('start').style.display='none';
+  beep(500,.1);
+});
 document.getElementById('sound').addEventListener('click',e=>{muted=!muted;e.currentTarget.textContent=muted?'🔇':'🔊';});
 addEventListener('keydown',e=>{if(['ArrowLeft','a','A'].includes(e.key))keys.left=true;if(['ArrowRight','d','D'].includes(e.key))keys.right=true;if(['ArrowUp','w','W',' '].includes(e.key)){keys.jump=true;e.prevent.preventDefault?.();}});
 addEventListener('keyup',e=>{if(['ArrowLeft','a','A'].includes(e.key))keys.left=false;if(['ArrowRight','d','D'].includes(e.key))keys.right=false;if(['ArrowUp','w','W',' '].includes(e.key))keys.jump=false;});
