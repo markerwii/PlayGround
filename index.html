@@ -18,6 +18,12 @@
     .card { width:min(560px,calc(100% - 30px)); text-align:center; color:var(--ink); border:5px solid var(--ink); border-radius:28px; background:rgba(255,248,220,.97); box-shadow:0 12px 0 rgba(22,33,58,.18); padding:20px 24px 24px; }
     .card h1 { margin:4px 0 2px; font-size:clamp(42px,9vw,78px); line-height:.9; letter-spacing:-4px; text-shadow:3px 3px 0 #f58299; }
     .card p { margin:12px 0 18px; font-weight:800; }
+    #playerName { width:min(320px,85%); height:46px; margin:8px 0 14px; border:3px solid var(--ink); border-radius:12px; background:white; color:var(--ink); text-align:center; font-size:18px; font-weight:900; }
+    #scoreboard { margin:16px auto 18px; width:min(360px,100%); text-align:left; }
+    #scoreboard h3 { margin:0 0 6px; text-align:center; }
+    #scores { margin:0; padding:0; list-style:none; }
+    #scores li { display:flex; justify-content:space-between; gap:12px; padding:5px 8px; border-bottom:2px dashed rgba(22,33,58,.18); font-weight:900; }
+    #scores li span:last-child { color:#c44d67; }
     .catmark { font-size:42px; display:block; }
     .btn { border:4px solid var(--ink); border-radius:16px; background:#f58299; color:var(--ink); padding:12px 28px; font-size:22px; font-weight:1000; cursor:pointer; box-shadow:0 7px 0 var(--ink); }
     .btn:active { transform:translateY(5px); box-shadow:0 2px 0 var(--ink); }
@@ -36,14 +42,20 @@
       <div class="pill">🐟 <span id="fish">0</span></div>
       <div class="pill">⭐ <span id="stars">0</span></div>
       <div class="pill">🏁 <span id="level">1/3</span></div>
+      <div class="pill">🏆 <span id="score">0</span></div>
     </div>
     <button id="sound" aria-label="Sonido">🔊</button>
     <div id="start">
       <div class="card">
         <span class="catmark">🐾</span>
         <h1>CATVENTURE</h1>
-        <p>Recoge sardinas, esquiva a los ratones<br>y encuentra la casita de recompensa.</p>
+        <p>Recoge sardinas, esquiva enemigos distintos<br>y encuentra la casita de recompensa.</p>
+        <input id="playerName" maxlength="18" autocomplete="nickname" aria-label="Nombre del jugador" placeholder="Tu nombre">
         <button class="btn" id="play">JUGAR</button>
+        <div id="scoreboard">
+          <h3>🏆 Clasificación</h3>
+          <ol id="scores"></ol>
+        </div>
       </div>
     </div>
     <div id="controls">
@@ -60,6 +72,8 @@ const canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
 let W=0,H=0,scale=1,ground=0;
 const world={w:4400};
 let state='menu', camera=0, fishCount=0, starCount=0, lives=3, last=0, shake=0, levelIndex=0;
+let playerName='Jugador', scoreRecorded=false;
+const SCORE_KEY='catventure-scores-v1';
 const keys={left:false,right:false,jump:false};
 const player={x:120,y:0,w:42,h:48,vx:0,vy:0,on:false,inv:0,facing:1,step:0};
 const basePlatforms=[
@@ -86,14 +100,36 @@ function placeAtStart(){
   keys.left=keys.right=keys.jump=false;
 }
 function reset(){
-  levelIndex=0;loadLevel(levelIndex);placeAtStart();lives=3;fishCount=0;starCount=0;updateHud();
+  levelIndex=0;loadLevel(levelIndex);placeAtStart();lives=3;fishCount=0;starCount=0;scoreRecorded=false;updateHud();
   document.getElementById('play').textContent='JUGAR';
 }
 function startNextLevel(){
   levelIndex++;loadLevel(levelIndex);placeAtStart();state='play';
   document.getElementById('start').style.display='none';document.getElementById('play').textContent='JUGAR';updateHud();
 }
-function updateHud(){ document.querySelector('#lives span').textContent='×'+lives;document.getElementById('fish').textContent=fishCount;document.getElementById('stars').textContent=starCount;document.getElementById('level').textContent=(levelIndex+1)+'/3'; }
+function getScore(){ return fishCount*5+starCount*10; }
+function updateHud(){ document.querySelector('#lives span').textContent='×'+lives;document.getElementById('fish').textContent=fishCount;document.getElementById('stars').textContent=starCount;document.getElementById('level').textContent=(levelIndex+1)+'/3';document.getElementById('score').textContent=getScore(); }
+
+function loadScores(){
+  try{return JSON.parse(localStorage.getItem(SCORE_KEY)||'[]').filter(e=>e&&typeof e.name==='string'&&Number.isFinite(e.score));}catch(e){return [];}
+}
+function renderScores(){
+  const list=document.getElementById('scores');
+  const scores=loadScores().sort((a,b)=>b.score-a.score).slice(0,10);
+  list.innerHTML=scores.length?scores.map((e,i)=>'<li><span>'+String(i+1)+'. '+escapeHtml(e.name)+'</span><span>'+e.score+' pts</span></li>').join(''):'<li><span>Sin puntuaciones</span><span>0 pts</span></li>';
+}
+function escapeHtml(text){const el=document.createElement('span');el.textContent=text;return el.innerHTML;}
+function saveScore(){
+  if(scoreRecorded)return;
+  const name=(document.getElementById('playerName').value.trim()||playerName).slice(0,18);
+  playerName=name;
+  const scores=loadScores();
+  scores.push({name,score:getScore(),date:Date.now()});
+  scores.sort((a,b)=>b.score-a.score||a.date-b.date);
+  localStorage.setItem(SCORE_KEY,JSON.stringify(scores.slice(0,50)));
+  scoreRecorded=true;
+  renderScores();
+}
 function beep(freq,dur=.08){ if(muted)return;try{audioCtx ||= new (window.AudioContext||window.webkitAudioContext)();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(.08,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+dur);o.connect(g).connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+dur);}catch(e){} }
 function jump(){ if(player.on){player.vy=-760*scale;player.on=false;beep(380,.12);} }
 function rects(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;}
@@ -130,7 +166,7 @@ function update(dt){ if(state!=='play')return;
   if(player.x>levelConfigs[levelIndex].goalX*scale){win();}
   camera+=(player.x-W*.38-camera)*Math.min(1,dt*3);camera=Math.max(0,Math.min(world.w*scale-W,camera));if(shake>0)shake-=dt;
 }
-function hurt(fall){ lives--;updateHud();beep(100,.25);shake=.25;if(lives<=0){reset();state='menu';showMenu('¡Otro intento!');}else{player.x=Math.max(120,player.x-180*scale);player.y=ground-100*scale;player.vx=0;player.vy=-300*scale;player.inv=1.8;if(fall){camera=0;}} }
+function hurt(fall){ lives--;updateHud();beep(100,.25);shake=.25;if(lives<=0){const finalScore=getScore();saveScore();reset();state='menu';showMenu('¡Otro intento!','Puntuación: '+finalScore+' puntos');}else{player.x=Math.max(120,player.x-180*scale);player.y=ground-100*scale;player.vx=0;player.vy=-300*scale;player.inv=1.8;if(fall){camera=0;}} }
 function win(){
   if(state!=='play')return;
   if(levelIndex<levelConfigs.length-1){
@@ -139,7 +175,8 @@ function win(){
     document.getElementById('play').textContent='SIGUIENTE NIVEL';
   }else{
     beep(900,.35);beep(1100,.25);state='menu';
-    showMenu('¡Campaña completada!','¡Encontraste la casa final! · Sardinas: '+fishCount+' · Estrellas: '+starCount);
+    saveScore();
+    showMenu('¡Campaña completada!','¡Encontraste la casa final! · '+getScore()+' puntos · Sardinas: '+fishCount+' · Estrellas: '+starCount);
     document.getElementById('play').textContent='NUEVA CAMPAÑA';
   }
 }
@@ -176,8 +213,14 @@ function draw(){ctx.clearRect(0,0,W,H);
 }
 function loop(t){const dt=Math.min(.033,(t-last)/1000||0);last=t;update(dt);draw();}
 resize();reset();
+try{const savedName=localStorage.getItem('catventure-player-name');if(savedName){playerName=savedName;document.getElementById('playerName').value=savedName;}}catch(e){}
+renderScores();
 for(const e of enemies)e.respawn=0;
 document.getElementById('play').addEventListener('click',()=>{
+  const nameInput=document.getElementById('playerName');
+  playerName=nameInput.value.trim().slice(0,18)||'Jugador';
+  nameInput.value=playerName;
+  try{localStorage.setItem('catventure-player-name',playerName);}catch(e){}
   const action=document.getElementById('play').textContent;
   const card=document.querySelector('.card');
   card.querySelector('h1').textContent='CATVENTURE';
