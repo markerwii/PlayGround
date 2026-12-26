@@ -74,11 +74,13 @@ let audioCtx=null,muted=false;
 function resize(){ W=canvas.clientWidth; H=canvas.clientHeight; canvas.width=W; canvas.height=H; scale=Math.max(.75,Math.min(1.25,H/650)); ground=H-110*scale; }
 addEventListener('resize',resize); resize();
 function reset(){
+  const startPlatform=platforms[0];
+  const startSurface=ground-startPlatform.y*scale-startPlatform.h*scale;
   player.x=120;
-  player.y=ground-48*scale-12*scale;
+  player.y=startSurface-48*scale;
   player.vx=0;
   player.vy=0;
-  player.on=false;
+  player.on=true;
   player.inv=0;
   player.facing=1;
   camera=0;
